@@ -1,0 +1,11 @@
+Sumber data wilayah:
+https://github.com/prodhokter/dataset-wilayah-indonesia
+
+Referensi utama:
+Keputusan Menteri Dalam Negeri No. 300.2.2-2138 Tahun 2025 tentang Pemberian dan Pemutakhiran Kode, Data Wilayah Administrasi Pemerintahan, dan Pulau.
+
+Sumber upstream:
+https://github.com/cahyadsn/wilayah
+
+Lisensi data: MIT (mengikuti repository sumber).
+Format kode: provinsi 2 digit, kabupaten/kota 4 digit, kecamatan 6 digit, desa/kelurahan 10 digit.
