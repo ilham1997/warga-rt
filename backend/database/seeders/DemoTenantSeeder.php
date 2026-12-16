@@ -315,6 +315,7 @@ class DemoTenantSeeder extends Seeder
             $household = Household::updateOrCreate(
                 ['tenant_id' => $tenant->id, 'kk_hash' => SensitiveData::hash($kkNumber)],
                 [
+                    'kk_number' => $kkNumber,
                     'address' => $data['address'],
                     'latitude' => -6.5950380 + ($index * 0.00035),
                     'longitude' => 106.8166350 + ($index * 0.00045),
