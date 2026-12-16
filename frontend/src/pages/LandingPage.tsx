@@ -576,7 +576,10 @@ export function LandingPage() {
                       </ul>
                     </div>
 
-                    <Link to={`/register?plan=${plan.code}&purchase=${purchase}`} className="mt-auto">
+                    <Link
+                      to={`/register?plan=${plan.code}&purchase=${purchase}${purchase === 'subscription' ? `&interval=${interval}` : ''}`}
+                      className="mt-auto"
+                    >
                       <Button className="w-full" variant={isPopular ? 'primary' : 'secondary'} iconRight="arrow_forward">
                         {isTrial ? 'Mulai Trial Gratis' : `Pilih ${plan.name}`}
                       </Button>
@@ -678,7 +681,7 @@ export function LandingPage() {
             sosial. Data pribadi diproses dengan prinsip minimisasi, pembatasan akses, dan audit sesuai UU No. 27 Tahun
             2022 tentang Pelindungan Data Pribadi.
           </p>
-          <p className="text-label-sm text-outline">© {new Date().getFullYear()} WargaRT.</p>
+          <p className="text-label-sm text-outline">© {new Date().getFullYear()} WargaRT - PT SAHABAT EDU DIGITAL</p>
         </div>
       </footer>
     </div>

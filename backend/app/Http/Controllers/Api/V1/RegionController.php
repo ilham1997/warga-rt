@@ -9,7 +9,6 @@ use App\Models\Regency;
 use App\Models\Village;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\Rule;
 
 class RegionController extends Controller
@@ -17,10 +16,10 @@ class RegionController extends Controller
     public function provinces(): JsonResponse
     {
         return response()->json([
-            'data' => Cache::remember('regions:provinces:v1', now()->addDay(), fn () => Province::query()
+            'data' => Province::query()
                 ->orderBy('name')
                 ->get(['code', 'name'])
-                ->toArray()),
+                ->toArray(),
         ]);
     }
 
@@ -31,11 +30,11 @@ class RegionController extends Controller
         ]);
 
         return response()->json([
-            'data' => Cache::remember('regions:regencies:v1:'.$data['province_code'], now()->addDay(), fn () => Regency::query()
+            'data' => Regency::query()
                 ->where('province_code', $data['province_code'])
                 ->orderBy('name')
                 ->get(['code', 'name'])
-                ->toArray()),
+                ->toArray(),
         ]);
     }
 
@@ -46,11 +45,11 @@ class RegionController extends Controller
         ]);
 
         return response()->json([
-            'data' => Cache::remember('regions:districts:v1:'.$data['regency_code'], now()->addDay(), fn () => District::query()
+            'data' => District::query()
                 ->where('regency_code', $data['regency_code'])
                 ->orderBy('name')
                 ->get(['code', 'name'])
-                ->toArray()),
+                ->toArray(),
         ]);
     }
 
@@ -61,11 +60,11 @@ class RegionController extends Controller
         ]);
 
         return response()->json([
-            'data' => Cache::remember('regions:villages:v1:'.$data['district_code'], now()->addDay(), fn () => Village::query()
+            'data' => Village::query()
                 ->where('district_code', $data['district_code'])
                 ->orderBy('name')
                 ->get(['code', 'name'])
-                ->toArray()),
+                ->toArray(),
         ]);
     }
 }

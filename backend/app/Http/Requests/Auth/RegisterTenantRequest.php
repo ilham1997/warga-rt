@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Enums\BillingInterval;
 use App\Enums\PurchaseType;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -50,6 +51,7 @@ class RegisterTenantRequest extends FormRequest
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'plan_code' => ['required', 'string', Rule::exists('plans', 'code')->where('is_active', true)],
             'purchase_type' => ['required', Rule::enum(PurchaseType::class)],
+            'billing_interval' => ['nullable', Rule::enum(BillingInterval::class)],
             'privacy_accepted' => ['required', 'accepted'],
         ];
     }

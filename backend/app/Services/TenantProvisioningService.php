@@ -44,7 +44,8 @@ class TenantProvisioningService
                 ->firstOrFail();
 
             $purchaseType = PurchaseType::from($data['purchase_type']);
-            $price = $this->resolvePrice($plan, $purchaseType);
+            $billingInterval = ! empty($data['billing_interval']) ? BillingInterval::from($data['billing_interval']) : null;
+            $price = $this->resolvePrice($plan, $purchaseType, $billingInterval);
             $region = $this->regions->resolve(
                 $data['province_code'],
                 $data['regency_code'],
@@ -326,16 +327,31 @@ class TenantProvisioningService
         }
     }
 
-    private function resolvePrice(Plan $plan, PurchaseType $purchaseType): ?PlanPrice
+    private function resolvePrice(Plan $plan, PurchaseType $purchaseType, ?BillingInterval $billingInterval = null): ?PlanPrice
     {
         if ($purchaseType === PurchaseType::Trial) {
             return null;
         }
 
-        $price = $plan->prices
-            ->first(fn (PlanPrice $price): bool => $price->purchase_type === $purchaseType && $price->is_active);
+        $price = $plan->prices->first(function (PlanPrice $price) use ($purchaseType, $billingInterval): bool {
+            if ($price->purchase_type !== $purchaseType || ! $price->is_active) {
+                return false;
+            }
+
+            if ($purchaseType === PurchaseType::Subscription) {
+                return $price->billing_interval === ($billingInterval ?? BillingInterval::Monthly);
+            }
+
+            return true;
+        });
 
         if ($price === null) {
+            if ($purchaseType === PurchaseType::Subscription && $billingInterval !== null) {
+                throw ValidationException::withMessages([
+                    'billing_interval' => 'Periode langganan yang dipilih tidak tersedia untuk paket ini.',
+                ]);
+            }
+
             throw ValidationException::withMessages([
                 'plan_code' => 'Paket yang dipilih tidak menyediakan model pembelian tersebut.',
             ]);

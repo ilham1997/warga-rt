@@ -154,10 +154,6 @@ export function HouseholdsPage() {
       ...emptyForm,
       rt_number: tenant?.rt_number ?? '',
       rw_number: tenant?.rw_number ?? '',
-      province_code: tenant?.province_code ?? '',
-      regency_code: tenant?.regency_code ?? '',
-      district_code: tenant?.district_code ?? '',
-      village_code: tenant?.village_code ?? '',
     });
     setFormOpen(true);
   }

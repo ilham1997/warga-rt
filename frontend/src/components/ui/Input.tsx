@@ -1,6 +1,7 @@
 import {
   Children,
   isValidElement,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -144,6 +145,7 @@ export function Select({
   const [search, setSearch] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const [position, setPosition] = useState<PanelPosition>({ top: 0, left: 0, width: 320, maxHeight: 300 });
+  const desiredHeightRef = useRef(300);
 
   const currentValue = String(value ?? '');
 
@@ -171,6 +173,38 @@ export function Select({
     return allOptions.filter((option) => option.label.toLowerCase().includes(term) || option.value.includes(term));
   }, [allOptions, search]);
 
+  const updatePosition = useCallback(() => {
+    const rectangle = triggerRef.current?.getBoundingClientRect();
+
+    if (!rectangle) {
+      return;
+    }
+
+    const viewport = window.visualViewport;
+    const viewportHeight = viewport?.height ?? window.innerHeight;
+    const viewportWidth = viewport?.width ?? window.innerWidth;
+
+    if (rectangle.bottom < 0 || rectangle.top > viewportHeight) {
+      setOpen(false);
+      return;
+    }
+
+    const desiredHeight = desiredHeightRef.current;
+    const spaceBelow = viewportHeight - rectangle.bottom - 12;
+    const spaceAbove = rectangle.top - 12;
+    const openUp = spaceBelow < Math.min(desiredHeight, 220) && spaceAbove > spaceBelow;
+    const width = Math.min(Math.max(rectangle.width, 240), viewportWidth - 16);
+    const left = Math.max(8, Math.min(rectangle.left, viewportWidth - width - 8));
+    const maxHeight = Math.max(160, Math.min(desiredHeight, openUp ? spaceAbove : spaceBelow));
+
+    setPosition({
+      top: openUp ? Math.max(8, rectangle.top - maxHeight - 4) : rectangle.bottom + 4,
+      left,
+      width,
+      maxHeight,
+    });
+  }, []);
+
   useEffect(() => {
     if (!open) {
       return;
@@ -179,9 +213,14 @@ export function Select({
     const selectedIndex = filtered.findIndex((option) => option.value === currentValue);
     setActiveIndex(selectedIndex >= 0 ? selectedIndex : 0);
     setSearch('');
-    window.setTimeout(() => searchRef.current?.focus(), 20);
 
-    const handlePointerDown = (event: MouseEvent) => {
+    const coarsePointer = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+
+    if (!coarsePointer) {
+      window.setTimeout(() => searchRef.current?.focus(), 20);
+    }
+
+    const handlePointerDown = (event: MouseEvent | TouchEvent) => {
       const target = event.target as Node | null;
 
       if (triggerRef.current?.contains(target) || panelRef.current?.contains(target)) {
@@ -196,19 +235,25 @@ export function Select({
         return;
       }
 
-      setOpen(false);
+      updatePosition();
     };
 
-    const handleResize = () => setOpen(false);
+    const handleResize = () => updatePosition();
 
     document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('touchstart', handlePointerDown, { passive: true });
     window.addEventListener('scroll', handleWindowScroll, true);
     window.addEventListener('resize', handleResize);
+    window.visualViewport?.addEventListener('resize', handleResize);
+    window.visualViewport?.addEventListener('scroll', handleResize);
 
     return () => {
       document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('touchstart', handlePointerDown);
       window.removeEventListener('scroll', handleWindowScroll, true);
       window.removeEventListener('resize', handleResize);
+      window.visualViewport?.removeEventListener('resize', handleResize);
+      window.visualViewport?.removeEventListener('scroll', handleResize);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -218,26 +263,12 @@ export function Select({
       return;
     }
 
-    const rectangle = triggerRef.current?.getBoundingClientRect();
-
-    if (!rectangle) {
+    if (!triggerRef.current) {
       return;
     }
 
-    const desiredHeight = Math.min(320, Math.max(180, allOptions.length * 38 + 56));
-    const spaceBelow = window.innerHeight - rectangle.bottom - 12;
-    const spaceAbove = rectangle.top - 12;
-    const openUp = spaceBelow < Math.min(desiredHeight, 220) && spaceAbove > spaceBelow;
-    const width = Math.min(Math.max(rectangle.width, 240), window.innerWidth - 16);
-    const left = Math.min(rectangle.left, window.innerWidth - width - 8);
-    const maxHeight = Math.min(desiredHeight, openUp ? spaceAbove : spaceBelow);
-
-    setPosition({
-      top: openUp ? rectangle.top - maxHeight - 4 : rectangle.bottom + 4,
-      left,
-      width,
-      maxHeight,
-    });
+    desiredHeightRef.current = Math.min(320, Math.max(180, allOptions.length * 38 + 56));
+    updatePosition();
     setSearch('');
     setOpen(true);
   };
@@ -326,11 +357,11 @@ export function Select({
                   onKeyDown={handleSearchKeyDown}
                   placeholder="Cari…"
                   autoComplete="off"
-                  className="w-full border-0 bg-transparent p-0 text-body-sm text-on-surface placeholder:text-outline focus:outline-none focus:ring-0"
+                  className="w-full border-0 bg-transparent p-0 text-base text-on-surface placeholder:text-outline focus:outline-none focus:ring-0 sm:text-body-sm"
                   aria-label="Cari pilihan"
                 />
               </div>
-              <div id={`${selectId}-listbox`} role="listbox" className="scrollbar-thin flex-1 overflow-y-auto p-1">
+              <div id={`${selectId}-listbox`} role="listbox" className="scrollbar-thin flex-1 touch-pan-y overflow-y-auto overscroll-contain p-1">
                 {filtered.length === 0 ? (
                   <p className="px-2.5 py-3 text-body-sm text-on-surface-variant">Tidak ada pilihan yang cocok.</p>
                 ) : (

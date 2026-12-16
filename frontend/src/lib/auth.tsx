@@ -34,6 +34,7 @@ export interface RegisterPayload {
   password_confirmation: string;
   plan_code: string;
   purchase_type: 'trial' | 'subscription' | 'lifetime';
+  billing_interval?: 'monthly' | 'yearly';
   privacy_accepted?: boolean;
 }
 

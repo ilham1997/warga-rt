@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Plan;
+use App\Models\PlanPrice;
 use App\Models\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -75,6 +76,63 @@ class RegionRegistrationTest extends TestCase
             'tenant_id' => $tenant->id,
             'policy_version' => config('privacy.policy_version'),
         ]);
+    }
+
+    public function test_registration_uses_selected_yearly_subscription_price(): void
+    {
+        $this->ensureMinimalRegions();
+
+        $plan = Plan::create([
+            'name' => 'Starter Tahunan Uji',
+            'code' => 'starter-yearly-test',
+            'description' => 'Paket uji tahunan.',
+            'is_active' => true,
+        ]);
+
+        PlanPrice::create([
+            'plan_id' => $plan->id,
+            'purchase_type' => 'subscription',
+            'billing_interval' => 'monthly',
+            'price' => 49000,
+            'currency' => 'IDR',
+            'duration_days' => 30,
+            'is_active' => true,
+        ]);
+
+        $yearly = PlanPrice::create([
+            'plan_id' => $plan->id,
+            'purchase_type' => 'subscription',
+            'billing_interval' => 'yearly',
+            'price' => 490000,
+            'currency' => 'IDR',
+            'duration_days' => 365,
+            'is_active' => true,
+        ]);
+
+        $response = $this->postJson('/api/v1/auth/register', [
+            'tenant_name' => 'RT 12 Uji Tahunan',
+            'rt_number' => '12',
+            'rw_number' => '04',
+            'province_code' => '32',
+            'regency_code' => '3273',
+            'district_code' => '327325',
+            'village_code' => '3273251002',
+            'postal_code' => '40614',
+            'owner_name' => 'Pemilik Uji Tahunan',
+            'email' => 'region-yearly@example.test',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'plan_code' => $plan->code,
+            'purchase_type' => 'subscription',
+            'billing_interval' => 'yearly',
+            'privacy_accepted' => true,
+        ])->assertCreated();
+
+        $tenant = Tenant::query()->where('slug', $response->json('tenant.slug'))->firstOrFail();
+        $order = $tenant->orders()->with('items')->firstOrFail();
+
+        $this->assertEquals(490000, (float) $order->total);
+        $this->assertSame($yearly->id, $order->items->firstOrFail()->plan_price_id);
     }
 
     public function test_registration_rejects_region_outside_parent_hierarchy(): void

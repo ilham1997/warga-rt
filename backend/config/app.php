@@ -58,6 +58,8 @@ return [
 
     'force_https' => env('FORCE_HTTPS', env('APP_ENV') === 'production'),
 
+    'api_rate_limit' => (int) env('API_RATE_LIMIT_PER_MINUTE', 120),
+
     /*
     |--------------------------------------------------------------------------
     | Application Timezone

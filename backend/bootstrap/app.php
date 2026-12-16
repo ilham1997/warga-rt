@@ -23,6 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(ForceHttps::class);
+        $middleware->throttleApi();
 
         $middleware->alias([
             'tenant' => ResolveTenant::class,

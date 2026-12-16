@@ -12,6 +12,7 @@ import { Icon } from '../components/ui/Icon';
 import { InlineAlert } from '../components/ui/Feedback';
 
 type PurchaseType = 'trial' | 'subscription' | 'lifetime';
+type BillingInterval = 'monthly' | 'yearly';
 
 const initialForm = {
   tenant_name: '',
@@ -31,34 +32,57 @@ const initialForm = {
   password_confirmation: '',
 };
 
-function purchaseTypeForPlan(plan: Plan | undefined): PurchaseType {
+function purchaseTypeForPlan(plan: Plan | undefined, requestedPurchase?: string | null): PurchaseType {
   if (!plan) {
     return 'trial';
   }
 
-  if (plan.prices.some((price) => price.purchase_type === 'lifetime')) {
+  const hasLifetime = plan.prices.some((price) => price.purchase_type === 'lifetime' && price.is_active !== false);
+  const hasSubscription = plan.prices.some((price) => price.purchase_type === 'subscription' && price.is_active !== false);
+
+  if (requestedPurchase === 'subscription' && hasSubscription) {
+    return 'subscription';
+  }
+
+  if (requestedPurchase === 'lifetime' && hasLifetime) {
     return 'lifetime';
   }
 
-  if (plan.prices.some((price) => price.purchase_type === 'subscription')) {
+  if (hasLifetime) {
+    return 'lifetime';
+  }
+
+  if (hasSubscription) {
     return 'subscription';
   }
 
   return 'trial';
 }
 
-function displayPrice(plan: Plan | undefined): { amount: string; suffix: string } {
+function intervalFromParams(params: URLSearchParams): BillingInterval {
+  const requested = params.get('interval') ?? params.get('billing') ?? params.get('billing_interval');
+
+  return requested === 'yearly' ? 'yearly' : 'monthly';
+}
+
+function displayPrice(plan: Plan | undefined, interval: BillingInterval): { amount: string; suffix: string } {
   if (!plan) {
     return { amount: '—', suffix: '' };
   }
 
-  const subscription = plan.prices.find((price) => price.purchase_type === 'subscription' && price.billing_interval === 'monthly');
+  const subscription =
+    plan.prices.find((price) => price.purchase_type === 'subscription' && price.billing_interval === interval && price.is_active !== false) ??
+    plan.prices.find((price) => price.purchase_type === 'subscription' && price.billing_interval === 'monthly' && price.is_active !== false) ??
+    plan.prices.find((price) => price.purchase_type === 'subscription' && price.is_active !== false);
 
   if (subscription) {
-    return { amount: formatCurrency(subscription.price), suffix: '/bulan' };
+    return {
+      amount: formatCurrency(subscription.price),
+      suffix: subscription.billing_interval === 'yearly' ? '/tahun' : '/bulan',
+    };
   }
 
-  const lifetime = plan.prices.find((price) => price.purchase_type === 'lifetime');
+  const lifetime = plan.prices.find((price) => price.purchase_type === 'lifetime' && price.is_active !== false);
 
   if (lifetime) {
     return { amount: formatCurrency(lifetime.price), suffix: 'sekali bayar' };
@@ -72,6 +96,7 @@ export function RegisterPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [planCode, setPlanCode] = useState(searchParams.get('plan') ?? 'trial');
+  const [billingInterval, setBillingInterval] = useState<BillingInterval>(() => intervalFromParams(searchParams));
   const [form, setForm] = useState(initialForm);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -87,8 +112,13 @@ export function RegisterPage() {
   });
 
   const selectedPlan = useMemo(() => plans.find((plan) => plan.code === planCode), [plans, planCode]);
-  const purchaseType = purchaseTypeForPlan(selectedPlan);
-  const price = displayPrice(selectedPlan);
+  const requestedPurchase = searchParams.get('purchase');
+  const purchaseType = purchaseTypeForPlan(selectedPlan, requestedPurchase);
+  const price = displayPrice(selectedPlan, billingInterval);
+  const subscriptionPrices =
+    selectedPlan?.prices.filter((item) => item.purchase_type === 'subscription' && item.is_active !== false) ?? [];
+  const monthlyPrice = subscriptionPrices.find((item) => item.billing_interval === 'monthly');
+  const yearlyPrice = subscriptionPrices.find((item) => item.billing_interval === 'yearly');
 
   useEffect(() => {
     if (plans.length > 0 && !plans.some((plan) => plan.code === planCode)) {
@@ -103,6 +133,14 @@ export function RegisterPage() {
       setPlanCode(requested);
     }
   }, [searchParams, plans]);
+
+  useEffect(() => {
+    const requested = searchParams.get('interval') ?? searchParams.get('billing') ?? searchParams.get('billing_interval');
+
+    if (requested === 'yearly' || requested === 'monthly') {
+      setBillingInterval(requested);
+    }
+  }, [searchParams]);
 
   const setField = (field: keyof typeof initialForm) => (event: React.ChangeEvent<HTMLInputElement>) => {
     setForm((current) => ({ ...current, [field]: event.target.value }));
@@ -138,6 +176,7 @@ export function RegisterPage() {
         contact_phone: form.contact_phone || undefined,
         plan_code: selectedPlan.code,
         purchase_type: purchaseType,
+        billing_interval: purchaseType === 'subscription' ? billingInterval : undefined,
         privacy_accepted: privacyAccepted,
       };
 
@@ -197,7 +236,7 @@ export function RegisterPage() {
             </div>
             <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
               {plans.map((plan) => {
-                const planPrice = displayPrice(plan);
+                const planPrice = displayPrice(plan, billingInterval);
                 const active = plan.code === planCode;
 
                 return (
@@ -226,6 +265,46 @@ export function RegisterPage() {
                 );
               })}
             </div>
+            {selectedPlan && purchaseType === 'subscription' && (monthlyPrice || yearlyPrice) ? (
+              <div className="mt-4 flex flex-col gap-3 rounded border border-outline-variant bg-surface-container-low p-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-label-lg text-on-surface">Periode langganan</span>
+                  <span className="text-body-sm text-on-surface-variant">
+                    Pilih periode pembayaran untuk paket {selectedPlan.name}.
+                  </span>
+                </div>
+                <div className="inline-flex w-fit items-center gap-1 rounded border border-outline-variant bg-surface-container-lowest p-1" role="group" aria-label="Periode langganan">
+                  {monthlyPrice ? (
+                    <button
+                      type="button"
+                      onClick={() => setBillingInterval('monthly')}
+                      aria-pressed={billingInterval === 'monthly'}
+                      className={`rounded px-3 py-1.5 text-label-sm transition-colors ${
+                        billingInterval === 'monthly'
+                          ? 'bg-primary text-on-primary'
+                          : 'text-on-surface-variant hover:bg-surface-container-low'
+                      }`}
+                    >
+                      Bulanan · {formatCurrency(monthlyPrice.price)}
+                    </button>
+                  ) : null}
+                  {yearlyPrice ? (
+                    <button
+                      type="button"
+                      onClick={() => setBillingInterval('yearly')}
+                      aria-pressed={billingInterval === 'yearly'}
+                      className={`rounded px-3 py-1.5 text-label-sm transition-colors ${
+                        billingInterval === 'yearly'
+                          ? 'bg-primary text-on-primary'
+                          : 'text-on-surface-variant hover:bg-surface-container-low'
+                      }`}
+                    >
+                      Tahunan · {formatCurrency(yearlyPrice.price)}
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
           </section>
 
           <form onSubmit={submit} className="flex flex-col gap-gutter-lg">
@@ -369,6 +448,14 @@ export function RegisterPage() {
                     {purchaseType === 'subscription' ? 'Langganan' : purchaseType === 'lifetime' ? 'Jual lepas' : 'Uji coba'}
                   </span>
                 </div>
+                {purchaseType === 'subscription' ? (
+                  <div className="flex items-center justify-between">
+                    <span className="text-on-surface-variant">Periode</span>
+                    <span className="font-medium text-on-surface">
+                      {billingInterval === 'yearly' ? 'Tahunan' : 'Bulanan'}
+                    </span>
+                  </div>
+                ) : null}
                 <div className="flex items-center justify-between">
                   <span className="text-on-surface-variant">Batas KK</span>
                   <span className="font-medium text-on-surface">{selectedPlan?.features.max_households ?? '—'}</span>
